@@ -1,5 +1,3 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class TerrainManager : MonoBehaviour
@@ -17,7 +15,7 @@ public class TerrainManager : MonoBehaviour
 
     private void Awake()
     {
-        if(Instance == null) Instance = this;
+        if (Instance == null) Instance = this;
     }
     private void Update()
     {
@@ -25,12 +23,13 @@ public class TerrainManager : MonoBehaviour
     }
 
 
+    //Cache layer data, only when terrain changes
     private void GetTerrainProps()
     {
         if (closestTerrain == null)
         {
-            if (Terrain.activeTerrain != null) closestTerrain = Terrain.activeTerrain;
-            else return;
+            if (Terrain.activeTerrain == null) return;
+            closestTerrain = Terrain.activeTerrain;
         }
         if (terrainLastFrame == closestTerrain) return;
 
@@ -43,58 +42,43 @@ public class TerrainManager : MonoBehaviour
 
         terrainLastFrame = closestTerrain;
     }
-    /*private Terrain GetClosestTerrain()
-    {
-        float closestRange = float.MaxValue;
-        float distanceFromPlayer = 0;
-
-        if (Terrain.activeTerrains.Length <= 0) return null;
-
-        for (int i = 0; i < Terrain.activeTerrains.Length; i++)
-        {
-            distanceFromPlayer = Vector3.Distance(Terrain.activeTerrains[0].GetPosition(), Player.Instance.transform.position);
-            if (distanceFromPlayer < closestRange)
-            {
-                closestRange = distanceFromPlayer;
-                closestTerrain = Terrain.activeTerrains[i];
-            }
-        }
-
-        return closestTerrain;
-    }*/
     private Vector3 ConvertToSplatMapCoordinate(Vector3 playerPos)
     {
-        Vector3 vecRet = new Vector3();
-        if (Terrain.activeTerrain.terrainData == null) return vecRet;
+        Vector3 coordinate = new Vector3();
+        Terrain terrain = Terrain.activeTerrain;
+        if (terrain.terrainData == null) return coordinate;
 
-        Terrain ter = Terrain.activeTerrain;
-        Vector3 terPosition = ter.transform.position;
-        vecRet.x = ((playerPos.x - terPosition.x) / ter.terrainData.size.x) * ter.terrainData.alphamapWidth;
-        vecRet.z = ((playerPos.z - terPosition.z) / ter.terrainData.size.z) * ter.terrainData.alphamapHeight;
-        return vecRet;
+        Vector3 terrainPosition = terrain.transform.position;
+        coordinate.x = ((playerPos.x - terrainPosition.x) / terrain.terrainData.size.x) * terrain.terrainData.alphamapWidth;
+        coordinate.z = ((playerPos.z - terrainPosition.z) / terrain.terrainData.size.z) * terrain.terrainData.alphamapHeight;
+        return coordinate;
     }
+    //Returns index of most prominent layer at position
     private int GetActiveTerrainTextureIdx(Vector3 pos)
     {
-        if (Terrain.activeTerrain.terrainData == null) return 0;
+        Vector3 coordinate = ConvertToSplatMapCoordinate(pos);
+        int strongestLayer = 0;
+        float strongestWeight = 0f;
 
-        Vector3 TerrainCord = ConvertToSplatMapCoordinate(pos);
-        int ret = 0;
-        float comp = 0f;
         for (int i = 0; i < _numTextures; i++)
         {
-            if (comp < _splatmapData[(int)TerrainCord.z, (int)TerrainCord.x, i])
-                ret = i;
+            float weight = _splatmapData[(int)coordinate.z, (int)coordinate.x, i];
+            if (weight > strongestWeight)
+            {
+                strongestWeight = weight;
+                strongestLayer = i;
+            }
         }
-        return ret;
+        return strongestLayer;
     }
+
 
     public int GetTerrainAtPosition(Vector3 pos)
     {
-        if(Terrain.activeTerrain == null) return 0;
+        if (Terrain.activeTerrain == null) return 0;
         if (Terrain.activeTerrain.terrainData == null) return 0;
 
-        int terrainIdx = GetActiveTerrainTextureIdx(pos);
-        return terrainIdx;
+        return GetActiveTerrainTextureIdx(pos);
     }
     public TerrainData GetTerrainData() => _terrainData;
     public Terrain GetCurrentTerrain() => closestTerrain;

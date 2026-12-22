@@ -1,13 +1,13 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using static MultiTag;
 
 public class Audio_PlayerFootstepsController : MonoBehaviour
 {
-    enum Ground { GRASS, GRAVEL, STONE }
-    Ground currentGround;
-    string currentTerrainLayer;
+    FootstepGround currentGround;
+    TerrainLayer currentTerrainLayer;
+    
+    [SerializeField] private SO_FootstepGrounds footstepGrounds;
 
     [SerializeField] private float groundedLength = 0.5f;
     [SerializeField] private float initialDelay;
@@ -16,7 +16,6 @@ public class Audio_PlayerFootstepsController : MonoBehaviour
     [SerializeField] private float thornshellFootstepSfxFrequency;
     [SerializeField] private float devourerFootstepSfxFrequency;
     IEnumerator currentContinousFootsteps;
-    bool startIsPlaying = false;
 
     bool onTerrain = true;
     bool isGrounded = true; //probably needed for falling
@@ -26,6 +25,7 @@ public class Audio_PlayerFootstepsController : MonoBehaviour
     string endStep;
 
 
+    //Event Subscription
     private void OnEnable()
     {
         UserInputs.Instance._playerMove.performed += StartFootsteps;
@@ -37,133 +37,59 @@ public class Audio_PlayerFootstepsController : MonoBehaviour
         UserInputs.Instance._playerMove.canceled -= EndFootsteps;
     }
 
+    
+    //Awake lol
     private void Awake()
     {
-        if (!this.gameObject.CompareTag("Feet")) this.enabled = false;
+        if (!gameObject.CompareTag("Feet")) enabled = false;
     }
 
+
+    //Set Footstep Type
     private void Update()
     {
-        RaycastHit hit;
-        if (Physics.Raycast(transform.position, Vector3.down, out hit, groundedLength))
-        {
-            isGrounded = true;
-
-            if (hit.collider.gameObject.CompareTag("Terrain"))
-            {
-                onTerrain = true;
-                //TerrainManager.Instance.SetCurrentTerrain(hit.collider.GetComponent<Terrain>()); //i know this is bad, very sorry
-            }
-            else onTerrain = false;
-
-            if (hit.collider.gameObject.CompareTag("Grass"))
-                currentGround = Ground.GRASS;
-            if (hit.collider.gameObject.CompareTag("Gravel"))
-                currentGround = Ground.GRAVEL;
-            if (hit.collider.gameObject.CompareTag("Stone"))
-                currentGround = Ground.STONE;
-        }
-        else isGrounded = false;
+        SetGroundFromTags();
+        if (onTerrain) SetGroundFromTerrainLayer();
 
         SetSteps();
+    }
 
-        //Set footsteps based on terrain layer
-        if (!onTerrain) return;
-        if (TerrainManager.Instance.GetCurrentTerrain() == null || TerrainManager.Instance.GetTerrainData() == null) return;
-
-        int terrainLayerIdx = TerrainManager.Instance.GetTerrainAtPosition(transform.position);
-        currentTerrainLayer = TerrainManager.Instance.GetTerrainData().terrainLayers[terrainLayerIdx].name;
-
-        switch (currentTerrainLayer)
+    private void SetGroundFromTags()
+    {
+        if (!Physics.Raycast(transform.position, Vector3.down, out RaycastHit hit, groundedLength))
         {
-            case "TLayer_dirt": currentGround = Ground.GRAVEL;
-                break;
-
-            case "NewLayer 2":
-                currentGround = Ground.GRAVEL;
-                break;
-
-            case "NewLayer 1":
-                currentGround = Ground.GRASS;
-                break;
-
-            case "NewLayer 17":
-                currentGround = Ground.GRASS;
-                break;
-
-            case "NewLayer 19":
-                currentGround = Ground.GRASS;
-                break;
-
-            case "NewLayer 5":
-                currentGround = Ground.GRASS;
-                break;
-
-            case "T_Corrupted_grass":
-                currentGround = Ground.GRASS;
-                break;
-
-            case "T_brighter corrupt grass":
-                currentGround = Ground.GRASS;
-                break;
-
-            case "NewLayer":
-                currentGround = Ground.GRASS;
-                break;
-
-            case "TLayer_stone":
-                currentGround = Ground.STONE;
-                break;
-
-            default:
-                currentGround = Ground.GRAVEL;
-                break;
+            isGrounded = false;
+            return;
         }
+
+        isGrounded = true;
+
+        GameObject ground = hit.collider.gameObject;
+        onTerrain = ground.CompareTag("Terrain");
+
+        if (ground.CompareTag("Grass")) currentGround = FootstepGround.GRASS;
+        else if (ground.CompareTag("Gravel")) currentGround = FootstepGround.GRAVEL;
+        else if (ground.CompareTag("Stone")) currentGround = FootstepGround.STONE;
     }
-
-
-    private IEnumerator StartFootstepsCoroutine()
+    
+    private void SetGroundFromTerrainLayer()
     {
-        yield return new WaitForSeconds(initialDelay);
+        if (footstepGrounds == null) return;
 
-        if (isGrounded) SfxManager.Instance.PostEvent(startStep, gameObject);
-        startIsPlaying = true;
+        TerrainManager terrainManager = TerrainManager.Instance;
+        if (terrainManager.GetCurrentTerrain() == null || terrainManager.GetTerrainData() == null) return;
 
-        while (true)
+        int terrainLayerIdx = terrainManager.GetTerrainAtPosition(transform.position);
+        currentTerrainLayer = terrainManager.GetTerrainData().terrainLayers[terrainLayerIdx];
+
+        currentGround = footstepGrounds.GetGround(currentTerrainLayer);
+    }
+    
+    private void SetSteps()
+    {
+        if (Player.Instance.isOutOfBody)
         {
-            startIsPlaying = false;
-
-            yield return new WaitForSeconds(currentFootstepSfxFrequency);
-
-            if (isGrounded) SfxManager.Instance.PostEvent(continousStep, gameObject);
-        }
-    }
-    private void StartFootsteps(InputAction.CallbackContext context)
-    {
-        if (currentContinousFootsteps != null) return;
-
-        currentContinousFootsteps = StartFootstepsCoroutine();
-
-        StartCoroutine(currentContinousFootsteps);
-    }
-    private void EndFootsteps(InputAction.CallbackContext context)
-    {
-        if (currentContinousFootsteps != null) StopCoroutine(currentContinousFootsteps);
-        currentContinousFootsteps = null;
-
-        if (startIsPlaying) return;
-
-        if (isGrounded) SfxManager.Instance.PostEvent(endStep, gameObject);
-    }
-
-
-    private void SetSteps() //TO-DO: set this to subscribe to certain events (when we move to another type of terrain, when we go into another body, etc.)
-    {
-        if(Player.Instance.isOutOfBody)
-        {
-            //TO-DO: set out of body walking sfx - type of enemy, etc.
-
-            if(Player.Instance.GetCurrentBody() == Player.PlayerBody.Thornshell)
+            if (Player.Instance.GetCurrentBody() == Player.PlayerBody.Thornshell)
             {
                 startStep = "Play_ThornshellMovement";
                 continousStep = "Play_ThornshellMovement";
@@ -185,23 +111,54 @@ public class Audio_PlayerFootstepsController : MonoBehaviour
 
         switch (currentGround)
         {
-            case Ground.GRASS:
+            case FootstepGround.GRASS:
                 startStep = "Player_FootstepsStartGrass_Play";
                 continousStep = "Player_FootstepsContinousGrass_Play";
                 endStep = "Player_FootstepsEndGrass_Play";
                 break;
 
-            case Ground.GRAVEL:
+            case FootstepGround.GRAVEL:
                 startStep = "Player_FootstepsStartGravel_Play";
                 continousStep = "Player_FootstepsContinousGravel_Play";
                 endStep = "Player_FootstepsEndGravel_Play";
                 break;
 
-            case Ground.STONE:
+            case FootstepGround.STONE:
                 startStep = "Player_FootstepsStartStone_Play";
                 continousStep = "Player_FootstepsContinousStone_Play";
                 endStep = "Player_FootstepsEndStone_Play";
                 break;
         }
+    }
+
+
+    //Play Start, Continuous, End Footsteps
+    private void StartFootsteps(InputAction.CallbackContext context)
+    {
+        if (currentContinousFootsteps != null) return;
+
+        currentContinousFootsteps = StartFootstepsCoroutine();
+
+        StartCoroutine(currentContinousFootsteps);
+    }
+    private IEnumerator StartFootstepsCoroutine()
+    {
+        yield return new WaitForSeconds(initialDelay);
+
+        if (isGrounded) SfxManager.Instance.PostEvent(startStep, gameObject);
+
+        while (true)
+        {
+            yield return new WaitForSeconds(currentFootstepSfxFrequency);
+
+            if (isGrounded) SfxManager.Instance.PostEvent(continousStep, gameObject);
+        }
+    }
+    private void EndFootsteps(InputAction.CallbackContext context)
+    {
+        if (currentContinousFootsteps != null) StopCoroutine(currentContinousFootsteps);
+        currentContinousFootsteps = null;
+
+        if (isGrounded) SfxManager.Instance.PostEvent(endStep, gameObject);
     }
 }
