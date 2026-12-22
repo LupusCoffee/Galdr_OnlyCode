@@ -7,22 +7,22 @@ public class Audio_PlayerFootstepsController : MonoBehaviour
     FootstepGround currentGround;
     TerrainLayer currentTerrainLayer;
     
-    [SerializeField] private SO_FootstepGrounds footstepGrounds;
+    [SerializeField] private SO_FootstepAudioData footstepAudioData;
 
     [SerializeField] private float groundedLength = 0.5f;
     [SerializeField] private float initialDelay;
+    
     [SerializeField] private float currentFootstepSfxFrequency;
     [SerializeField] private float playerFootstepsSfxFrequency;
     [SerializeField] private float thornshellFootstepSfxFrequency;
     [SerializeField] private float devourerFootstepSfxFrequency;
+    
     IEnumerator currentContinousFootsteps;
 
     bool onTerrain = true;
     bool isGrounded = true; //probably needed for falling
 
-    string startStep;
-    string continousStep;
-    string endStep;
+    FootstepEvents currentSteps;
 
 
     //Event Subscription
@@ -53,7 +53,6 @@ public class Audio_PlayerFootstepsController : MonoBehaviour
 
         SetSteps();
     }
-
     private void SetGroundFromTags()
     {
         if (!Physics.Raycast(transform.position, Vector3.down, out RaycastHit hit, groundedLength))
@@ -71,10 +70,9 @@ public class Audio_PlayerFootstepsController : MonoBehaviour
         else if (ground.CompareTag("Gravel")) currentGround = FootstepGround.GRAVEL;
         else if (ground.CompareTag("Stone")) currentGround = FootstepGround.STONE;
     }
-    
     private void SetGroundFromTerrainLayer()
     {
-        if (footstepGrounds == null) return;
+        if (footstepAudioData == null) return;
 
         TerrainManager terrainManager = TerrainManager.Instance;
         if (terrainManager.GetCurrentTerrain() == null || terrainManager.GetTerrainData() == null) return;
@@ -82,53 +80,24 @@ public class Audio_PlayerFootstepsController : MonoBehaviour
         int terrainLayerIdx = terrainManager.GetTerrainAtPosition(transform.position);
         currentTerrainLayer = terrainManager.GetTerrainData().terrainLayers[terrainLayerIdx];
 
-        currentGround = footstepGrounds.GetGround(currentTerrainLayer);
+        currentGround = footstepAudioData.GetGround(currentTerrainLayer);
     }
-    
     private void SetSteps()
     {
+        if (footstepAudioData == null) return;
+
         if (Player.Instance.isOutOfBody)
         {
-            if (Player.Instance.GetCurrentBody() == Player.PlayerBody.Thornshell)
-            {
-                startStep = "Play_ThornshellMovement";
-                continousStep = "Play_ThornshellMovement";
-                endStep = "Stop_ThornshellMovement2";
-                currentFootstepSfxFrequency = thornshellFootstepSfxFrequency;
-            }
-            else
-            {
-                startStep = "";
-                continousStep = "";
-                endStep = "";
-                currentFootstepSfxFrequency = devourerFootstepSfxFrequency;
-            }
+            Player.PlayerBody body = Player.Instance.GetCurrentBody();
+            currentSteps = footstepAudioData.GetCreatureEvents(body);
 
+            if (body == Player.PlayerBody.Thornshell) currentFootstepSfxFrequency = thornshellFootstepSfxFrequency;
+            else currentFootstepSfxFrequency = devourerFootstepSfxFrequency;
             return;
         }
 
+        currentSteps = footstepAudioData.GetGroundEvents(currentGround);
         currentFootstepSfxFrequency = playerFootstepsSfxFrequency;
-
-        switch (currentGround)
-        {
-            case FootstepGround.GRASS:
-                startStep = "Player_FootstepsStartGrass_Play";
-                continousStep = "Player_FootstepsContinousGrass_Play";
-                endStep = "Player_FootstepsEndGrass_Play";
-                break;
-
-            case FootstepGround.GRAVEL:
-                startStep = "Player_FootstepsStartGravel_Play";
-                continousStep = "Player_FootstepsContinousGravel_Play";
-                endStep = "Player_FootstepsEndGravel_Play";
-                break;
-
-            case FootstepGround.STONE:
-                startStep = "Player_FootstepsStartStone_Play";
-                continousStep = "Player_FootstepsContinousStone_Play";
-                endStep = "Player_FootstepsEndStone_Play";
-                break;
-        }
     }
 
 
@@ -145,13 +114,13 @@ public class Audio_PlayerFootstepsController : MonoBehaviour
     {
         yield return new WaitForSeconds(initialDelay);
 
-        if (isGrounded) SfxManager.Instance.PostEvent(startStep, gameObject);
+        PostStep(currentSteps.startStep);
 
         while (true)
         {
             yield return new WaitForSeconds(currentFootstepSfxFrequency);
 
-            if (isGrounded) SfxManager.Instance.PostEvent(continousStep, gameObject);
+            PostStep(currentSteps.continousStep);
         }
     }
     private void EndFootsteps(InputAction.CallbackContext context)
@@ -159,6 +128,12 @@ public class Audio_PlayerFootstepsController : MonoBehaviour
         if (currentContinousFootsteps != null) StopCoroutine(currentContinousFootsteps);
         currentContinousFootsteps = null;
 
-        if (isGrounded) SfxManager.Instance.PostEvent(endStep, gameObject);
+        PostStep(currentSteps.endStep);
+    }
+    private void PostStep(AK.Wwise.Event stepEvent)
+    {
+        if (!isGrounded || stepEvent == null || !stepEvent.IsValid()) return;
+
+        SfxManager.Instance.PostEvent(stepEvent, gameObject);
     }
 }
