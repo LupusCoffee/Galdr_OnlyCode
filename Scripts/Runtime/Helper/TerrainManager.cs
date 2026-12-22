@@ -17,34 +17,27 @@ public class TerrainManager : MonoBehaviour
     {
         if (Instance == null) Instance = this;
     }
-    private void Update()
+    
+    
+    //Getters
+    public TerrainData GetTerrainData()
     {
-        GetTerrainProps();
+        return _terrainData;
     }
-
-
-    //Cache layer data, only when terrain changes
-    private void GetTerrainProps()
+    
+    public int GetTerrainAtPosition(Vector3 pos)
     {
-        if (closestTerrain == null)
-        {
-            if (Terrain.activeTerrain == null) return;
-            closestTerrain = Terrain.activeTerrain;
-        }
-        if (terrainLastFrame == closestTerrain) return;
+        if (Terrain.activeTerrain == null) return 0;
+        if (Terrain.activeTerrain.terrainData == null) return 0;
 
-        _terrainData = closestTerrain.terrainData;
-        alphamapWidth = _terrainData.alphamapWidth;
-        alphamapHeight = _terrainData.alphamapHeight;
-
-        _splatmapData = _terrainData.GetAlphamaps(0, 0, alphamapWidth, alphamapHeight);
-        _numTextures = _splatmapData.Length / (alphamapWidth * alphamapHeight);
-
-        terrainLastFrame = closestTerrain;
+        return GetActiveTerrainTextureIdx(pos);
     }
+    
     //Returns index of most prominent layer at position
     private int GetActiveTerrainTextureIdx(Vector3 pos)
     {
+        GetTerrainProps();
+
         Vector3 coordinate = ConvertToSplatMapCoordinate(pos);
         int strongestLayer = 0;
         float strongestWeight = 0f;
@@ -60,6 +53,27 @@ public class TerrainManager : MonoBehaviour
         }
         return strongestLayer;
     }
+    
+    //Cache layer data, only when terrain changes
+    private void GetTerrainProps()
+    {
+        if (closestTerrain == null)
+        {
+            if (Terrain.activeTerrain == null) return;
+            closestTerrain = Terrain.activeTerrain;
+        }
+        if (terrainLastFrame == closestTerrain) return;
+
+        _terrainData = closestTerrain.terrainData;
+        alphamapWidth = _terrainData.alphamapWidth;
+        alphamapHeight = _terrainData.alphamapHeight;
+
+        _splatmapData = _terrainData.GetAlphamaps(0, 0, alphamapWidth, alphamapHeight); //expensive, so only when terrain changes
+        _numTextures = _splatmapData.Length / (alphamapWidth * alphamapHeight);
+
+        terrainLastFrame = closestTerrain;
+    }
+    
     private Vector3 ConvertToSplatMapCoordinate(Vector3 playerPos)
     {
         Vector3 coordinate = new Vector3();
@@ -70,21 +84,5 @@ public class TerrainManager : MonoBehaviour
         coordinate.x = ((playerPos.x - terrainPosition.x) / terrain.terrainData.size.x) * terrain.terrainData.alphamapWidth;
         coordinate.z = ((playerPos.z - terrainPosition.z) / terrain.terrainData.size.z) * terrain.terrainData.alphamapHeight;
         return coordinate;
-    }
-
-
-    public int GetTerrainAtPosition(Vector3 pos)
-    {
-        if (Terrain.activeTerrain == null) return 0;
-        if (Terrain.activeTerrain.terrainData == null) return 0;
-
-        return GetActiveTerrainTextureIdx(pos);
-    }
-    public TerrainData GetTerrainData() => _terrainData;
-    public Terrain GetCurrentTerrain() => closestTerrain;
-    public void SetCurrentTerrain(Terrain _terrain)
-    {
-        closestTerrain = _terrain;
-        GetTerrainProps();
     }
 }

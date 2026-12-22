@@ -30,6 +30,9 @@ public class Audio_PlayerFootstepsController : MonoBehaviour
     {
         UserInputs.Instance._playerMove.performed += StartFootsteps;
         UserInputs.Instance._playerMove.canceled += EndFootsteps;
+
+        //if already moving when enabled
+        if (UserInputs.Instance._playerMove.IsPressed()) StartFootsteps(default);
     }
     private void OnDisable()
     {
@@ -75,9 +78,9 @@ public class Audio_PlayerFootstepsController : MonoBehaviour
         if (footstepAudioData == null) return;
 
         TerrainManager terrainManager = TerrainManager.Instance;
-        if (terrainManager.GetCurrentTerrain() == null || terrainManager.GetTerrainData() == null) return;
-
         int terrainLayerIdx = terrainManager.GetTerrainAtPosition(transform.position);
+        if (terrainManager.GetTerrainData() == null) return;
+
         currentTerrainLayer = terrainManager.GetTerrainData().terrainLayers[terrainLayerIdx];
 
         currentGround = footstepAudioData.GetGround(currentTerrainLayer);
