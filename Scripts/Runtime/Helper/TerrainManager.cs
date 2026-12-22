@@ -39,19 +39,19 @@ public class TerrainManager : MonoBehaviour
         GetTerrainProps();
 
         Vector3 coordinate = ConvertToSplatMapCoordinate(pos);
-        int strongestLayer = 0;
-        float strongestWeight = 0f;
+        int mostProminentLayer = 0;
+        float mostProminentWeight = 0f;
 
         for (int i = 0; i < _numTextures; i++)
         {
             float weight = _splatmapData[(int)coordinate.z, (int)coordinate.x, i];
-            if (weight > strongestWeight)
+            if (weight > mostProminentWeight)
             {
-                strongestWeight = weight;
-                strongestLayer = i;
+                mostProminentWeight = weight;
+                mostProminentLayer = i;
             }
         }
-        return strongestLayer;
+        return mostProminentLayer;
     }
     
     //Cache layer data, only when terrain changes
