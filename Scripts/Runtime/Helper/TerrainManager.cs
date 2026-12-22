@@ -42,17 +42,6 @@ public class TerrainManager : MonoBehaviour
 
         terrainLastFrame = closestTerrain;
     }
-    private Vector3 ConvertToSplatMapCoordinate(Vector3 playerPos)
-    {
-        Vector3 coordinate = new Vector3();
-        Terrain terrain = Terrain.activeTerrain;
-        if (terrain.terrainData == null) return coordinate;
-
-        Vector3 terrainPosition = terrain.transform.position;
-        coordinate.x = ((playerPos.x - terrainPosition.x) / terrain.terrainData.size.x) * terrain.terrainData.alphamapWidth;
-        coordinate.z = ((playerPos.z - terrainPosition.z) / terrain.terrainData.size.z) * terrain.terrainData.alphamapHeight;
-        return coordinate;
-    }
     //Returns index of most prominent layer at position
     private int GetActiveTerrainTextureIdx(Vector3 pos)
     {
@@ -70,6 +59,17 @@ public class TerrainManager : MonoBehaviour
             }
         }
         return strongestLayer;
+    }
+    private Vector3 ConvertToSplatMapCoordinate(Vector3 playerPos)
+    {
+        Vector3 coordinate = new Vector3();
+        Terrain terrain = Terrain.activeTerrain;
+        if (terrain.terrainData == null) return coordinate;
+
+        Vector3 terrainPosition = terrain.transform.position;
+        coordinate.x = ((playerPos.x - terrainPosition.x) / terrain.terrainData.size.x) * terrain.terrainData.alphamapWidth;
+        coordinate.z = ((playerPos.z - terrainPosition.z) / terrain.terrainData.size.z) * terrain.terrainData.alphamapHeight;
+        return coordinate;
     }
 
 
